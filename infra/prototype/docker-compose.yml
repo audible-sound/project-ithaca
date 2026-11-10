@@ -1,0 +1,128 @@
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: ithaca-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-project-ithaca.my}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+
+  web:
+    build:
+      context: ../..
+      dockerfile: docker/web.Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-https://project-ithaca.my/api}
+    image: ithaca-web:local
+    container_name: ithaca-web
+    restart: unless-stopped
+    expose:
+      - "80"
+
+  api:
+    build:
+      context: ../..
+      dockerfile: docker/api.Dockerfile
+      target: runtime
+    image: ithaca-api:local
+    container_name: ithaca-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: "3001"
+      DATABASE_URL: postgresql://ithaca:ithaca@postgres:5432/ithaca
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: ${SMTP_FROM:-outreach@ithaca.example}
+    expose:
+      - "3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: docker/api.Dockerfile
+      target: migrate
+    image: ithaca-migrate:local
+    profiles:
+      - tools
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://ithaca:ithaca@postgres:5432/ithaca
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seed:
+    build:
+      context: ../..
+      dockerfile: docker/api.Dockerfile
+      target: migrate
+    image: ithaca-migrate:local
+    profiles:
+      - tools
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://ithaca:ithaca@postgres:5432/ithaca
+    command: ["pnpm", "db:seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ithaca-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ithaca
+      POSTGRES_PASSWORD: ithaca
+      POSTGRES_DB: ithaca
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ithaca -d ithaca"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:v1.33.0
+    container_name: ithaca-mailpit
+    restart: unless-stopped
+    environment:
+      MP_SMTP_BIND_ADDR: "0.0.0.0:1025"
+      MP_UI_BIND_ADDR: "0.0.0.0:8025"
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+    ports:
+      - "127.0.0.1:8025:8025"
+    expose:
+      - "1025"
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  mailpit_data:

@@ -46,7 +46,7 @@ function runningAsServer(): boolean {
 }
 
 if (runningAsServer()) {
-  app.listen(port, () => {
-    console.log(`[api] listening on http://localhost:${port}`);
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`[api] listening on http://0.0.0.0:${port}`);
   });
 }

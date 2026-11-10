@@ -12,6 +12,12 @@ build/
 .env.local
 .env.*.local
 
+# Terraform (prototype)
+infra/prototype/terraform/.terraform/
+infra/prototype/terraform/*.tfstate
+infra/prototype/terraform/*.tfstate.*
+infra/prototype/terraform/terraform.tfvars
+
 # Turbo
 .turbo/
 

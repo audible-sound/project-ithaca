@@ -37,6 +37,10 @@ pnpm dev
 
 On a hosted deploy where the API runs in Compose next to Mailpit, set `SMTP_HOST=mailpit`, keep port `1025` on the private network only, and set `MP_UI_AUTH_FILE` before exposing the inbox.
 
+## Prototype deploy
+
+The affordable Google Cloud prototype (one `e2-small` VM, HTTPS at `project-ithaca.my`) lives under [`infra/prototype/`](infra/prototype/). See [`infra/prototype/README.md`](infra/prototype/README.md) for Terraform, Hostinger DNS, Compose, migrate, and smoke test steps.
+
 ## Workflow
 
 1. Create a branch from `main` for any new work
