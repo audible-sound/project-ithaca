@@ -5,7 +5,12 @@ import type {
   IdealCustomerProfileInput,
   WorkflowLeadContext,
 } from "@ithaca/shared";
-import { companyFacts, contactFacts, sourceFacts } from "./draftOutreach.js";
+import {
+  companyFacts,
+  contactFacts,
+  recommendedNextStepLine,
+  sourceFacts,
+} from "./draftOutreach.js";
 
 const defaultTone = "professional";
 
@@ -14,6 +19,7 @@ const reviseSystem = [
   "Return a JSON object with subject and body only.",
   "Apply the user's instruction to the current subject and body.",
   "When the instruction conflicts with outreach tone or message constraints, follow the instruction.",
+  "When Recommended next step is not none, keep the revised email aligned with that action unless the instruction says otherwise.",
   "If a prompt line says Missing., that fact is absent.",
   "Do not invent a website, industry, location, size, description, contact, email, phone, or LinkedIn.",
   "The revised subject and body may omit a stored fact when the instruction asks for that.",
@@ -53,6 +59,7 @@ function revisePrompt(input: ReviseOutreachInput): string {
     companyFacts(input.lead),
     contactFacts(input.lead),
     sourceFacts(input.lead),
+    recommendedNextStepLine(input.lead),
     `Ideal customer profile: ${input.icp.name}`,
     `Outreach tone: ${tone}`,
   ];

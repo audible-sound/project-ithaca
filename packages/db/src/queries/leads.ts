@@ -242,7 +242,28 @@ type LeadContextRow = {
   contactEmail: string | null;
   contactPhone: string | null;
   contactLinkedinUrl: string | null;
+  structuredReport?: unknown;
 };
+
+/** Reads the summary next step from a structured report JSON value. */
+function recommendedNextStepFromReport(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const record = value as Record<string, unknown>;
+  for (const key of ["nextStep", "next_step"] as const) {
+    const text = record[key];
+    if (typeof text === "string") {
+      const trimmed = text.trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+    }
+  }
+
+  return undefined;
+}
 
 type LeadSourceRow = {
   leadId: string | null;
@@ -323,6 +344,13 @@ function toLeadContext(
 
   if (sources.length > 0) {
     context.sources = [...sources];
+  }
+
+  const recommendedNextStep = recommendedNextStepFromReport(
+    row.structuredReport,
+  );
+  if (recommendedNextStep !== undefined) {
+    context.recommendedNextStep = recommendedNextStep;
   }
 
   return context;
@@ -518,10 +546,12 @@ export async function listLeadContextsByIds(
       contactEmail: contacts.email,
       contactPhone: contacts.phone,
       contactLinkedinUrl: contacts.linkedinUrl,
+      structuredReport: leadSummaries.structuredReport,
     })
     .from(leads)
     .innerJoin(companies, eq(leads.companyId, companies.companyId))
     .leftJoin(contacts, eq(leads.primaryContactId, contacts.contactId))
+    .leftJoin(leadSummaries, eq(leads.leadId, leadSummaries.leadId))
     .where(inArray(leads.leadId, leadIds));
 
   const companyIds = [...new Set(rows.map((row) => row.companyId))];

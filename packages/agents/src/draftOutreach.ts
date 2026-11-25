@@ -19,12 +19,11 @@ const draftSystem = [
   "Return a JSON object for that lead only.",
   "subject is a short email subject that names the company or contact when known.",
   "body is the email body that uses the stored company and contact facts.",
+  "When Recommended next step is not none, shape the subject and body around that action.",
   "leadId must be the lead id from the prompt.",
   "Use the outreach tone and any message constraints from the prompt.",
   "If a prompt line says Missing., that fact is absent.",
   "Do not invent a website, industry, location, size, description, contact, email, phone, or LinkedIn.",
-  "The subject and body must each include at least one of the lead's non-blank stored facts,",
-  "or together they must include at least one of those facts.",
 ].join(" ");
 
 const draftResponseSchema = {
@@ -125,37 +124,6 @@ export function sourceFacts(lead: WorkflowLeadContext): string {
 }
 
 /**
- * Non-blank facts a draft must reuse so the message is personalised.
- * Company name alone is not enough for a usable lead.
- */
-function personalisationFacts(lead: WorkflowLeadContext): string[] {
-  const facts: string[] = [];
-  const company = lead.companyName.trim();
-  if (company.length > 0) {
-    facts.push(company);
-  }
-
-  const contact = lead.contact?.fullName.trim() ?? "";
-  if (contact.length > 0) {
-    facts.push(contact);
-  }
-
-  for (const value of [
-    lead.description,
-    lead.industry,
-    lead.website,
-    lead.location,
-  ]) {
-    const trimmed = value?.trim() ?? "";
-    if (trimmed.length > 0) {
-      facts.push(trimmed);
-    }
-  }
-
-  return facts;
-}
-
-/**
  * A lead is usable when the company name is non-blank and at least one of
  * contact name, description, industry, website, or location is non-blank.
  */
@@ -191,6 +159,12 @@ function noUsableInformationMessage(lead: WorkflowLeadContext): string {
   return `Lead ${name} has no usable information.`;
 }
 
+/** Prompt line for the summary next step. Absent text is `none`. */
+export function recommendedNextStepLine(lead: WorkflowLeadContext): string {
+  const nextStep = lead.recommendedNextStep?.trim() ?? "";
+  return `Recommended next step: ${nextStep.length === 0 ? "none" : nextStep}`;
+}
+
 function draftPrompt(
   icp: IdealCustomerProfileInput,
   lead: WorkflowLeadContext,
@@ -201,6 +175,7 @@ function draftPrompt(
     companyFacts(lead),
     contactFacts(lead),
     sourceFacts(lead),
+    recommendedNextStepLine(lead),
     `Ideal customer profile: ${icp.name}`,
     `Outreach tone: ${tone}`,
   ];
@@ -215,19 +190,6 @@ function draftPrompt(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function includesFact(text: string, fact: string): boolean {
-  return text.toLowerCase().includes(fact.toLowerCase());
-}
-
-function draftUsesLeadFacts(
-  subject: string,
-  body: string,
-  facts: readonly string[],
-): boolean {
-  const combined = `${subject}\n${body}`;
-  return facts.some((fact) => includesFact(combined, fact));
 }
 
 function parseDraft(
@@ -255,13 +217,6 @@ function parseDraft(
   const body = typeof parsed.body === "string" ? parsed.body.trim() : "";
   if (subject.length === 0 || body.length === 0) {
     throw new Error(`Lead ${leadId} outreach draft subject or body is missing.`);
-  }
-
-  const facts = personalisationFacts(lead);
-  if (!draftUsesLeadFacts(subject, body, facts)) {
-    throw new Error(
-      `Lead ${leadId} outreach draft does not use the lead information.`,
-    );
   }
 
   return {

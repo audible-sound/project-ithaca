@@ -27,7 +27,7 @@ const fields = [
   { key: "snapshot", label: "About the company" },
   { key: "whyItFits", label: "Why it fits" },
   { key: "gap", label: "Gap" },
-  { key: "nextStep", label: "Next step" },
+  { key: "nextStep", label: "Recommended next step" },
 ] as const;
 
 function emptyValues(): EditLeadSummaryRequest {

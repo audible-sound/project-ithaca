@@ -1370,6 +1370,11 @@ async function processLeadPipeline(input: ProcessLeadInput): Promise<void> {
   await rollup.enter("draft", leadId);
   await noteSummarizeFinished();
 
+  const draftContext: WorkflowLeadContext = {
+    ...context,
+    recommendedNextStep: summary.structuredReport.nextStep,
+  };
+
   function draftFailed(result: AgentStageResult): boolean {
     const draft = result.outreachDrafts?.[0];
     const failure = result.outreachFailures?.find(
@@ -1381,7 +1386,7 @@ async function processLeadPipeline(input: ProcessLeadInput): Promise<void> {
   let draftResult: AgentStageResult;
   try {
     const attempted = await callAgentWithRetry(
-      () => stageRunners.draft(icp, [context]),
+      () => stageRunners.draft(icp, [draftContext]),
       draftFailed,
       async (attemptCount) => {
         await persistence.updateRunLead(workflowRunId, leadId, {
@@ -1608,8 +1613,8 @@ export async function retryFailedLead(
     return { status: "completed", stages: [] };
   }
 
-  const context = contexts[0];
-  if (context === undefined) {
+  const loadedContext = contexts[0];
+  if (loadedContext === undefined) {
     const message = `Lead ${leadId} was not found.`;
     await failLeadAtStage(persistence, workflowRunId, leadId, startStage, message);
     await completeOpenedStep(persistence, startStep, startedAt);
@@ -1621,6 +1626,7 @@ export async function retryFailedLead(
     return { status: "completed", stages: [] };
   }
 
+  let context: WorkflowLeadContext = loadedContext;
   let qualification: WorkflowLeadQualification | undefined;
   let ranQualify = false;
   const opened = new Map<LeadPipelineStage, { step: WorkflowStepRow; startedAt: Date }>();
@@ -1947,6 +1953,10 @@ export async function retryFailedLead(
 
     await succeedLeadAtStage(persistence, workflowRunId, leadId, "summarize");
     await openStage("draft");
+    context = {
+      ...loadedContext,
+      recommendedNextStep: summary.structuredReport.nextStep,
+    };
   }
 
   const draftFirstAttempt = startStage === "draft" ? firstAttemptCount : 1;

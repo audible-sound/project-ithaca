@@ -110,6 +110,11 @@ export interface WorkflowLeadContext {
   sourceType?: "manual" | "identified";
   /** Source pages, newest first. Absent when none are stored. */
   sources?: WorkflowLeadSource[];
+  /**
+   * Recommended sales action from the lead summary.
+   * Absent when the lead has no summary next step.
+   */
+  recommendedNextStep?: string;
 }
 
 export const qualificationFitLabels = [

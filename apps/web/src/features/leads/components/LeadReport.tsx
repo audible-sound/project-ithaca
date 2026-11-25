@@ -56,7 +56,7 @@ function splitQualification(qualification: string | null): {
 }
 
 type ReportGroupProps = {
-  label: "Retrieved fact" | "Interpretation";
+  label: "Recommended next step" | "Retrieved fact" | "Interpretation";
   borderColor: "primary.main" | "secondary.main";
   textColor: "text.primary" | "text.secondary";
   lines: string[];
@@ -104,6 +104,12 @@ export function LeadReport({ summary }: LeadReportProps): ReactElement {
   return (
     <Stack spacing={1.5}>
       <ReportGroup
+        label="Recommended next step"
+        borderColor="secondary.main"
+        textColor="text.primary"
+        lines={[summary.nextStep ?? "—"]}
+      />
+      <ReportGroup
         label="Interpretation"
         borderColor="secondary.main"
         textColor="text.primary"
@@ -112,7 +118,6 @@ export function LeadReport({ summary }: LeadReportProps): ReactElement {
           `About the company: ${summary.snapshot ?? "—"}`,
           `Why it fits: ${summary.whyItFits ?? "—"}`,
           `Gap: ${summary.gap ?? "—"}`,
-          `Next step: ${summary.nextStep ?? "—"}`,
         ]}
       />
       <ReportGroup
