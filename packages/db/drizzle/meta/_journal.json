@@ -78,6 +78,13 @@
       "when": 1793561365776,
       "tag": "0010_lonely_shinko_yamashiro",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795877738287,
+      "tag": "0011_nifty_valkyrie",
+      "breakpoints": true
     }
   ]
 }

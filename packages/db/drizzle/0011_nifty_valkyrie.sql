@@ -1,0 +1,1 @@
+ALTER TABLE "workflow_runs" ADD COLUMN "lead_count" integer DEFAULT 10 NOT NULL;

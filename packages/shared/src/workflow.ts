@@ -45,11 +45,84 @@ export const workflowLeadStatuses = [
 ] as const;
 export type WorkflowLeadStatus = (typeof workflowLeadStatuses)[number];
 
+/** Smallest lead count identification accepts. */
+export const identificationLeadCountMin = 1;
+/** Largest lead count Exa accepts in one company search. */
+export const identificationLeadCountMax = 100;
+/** Lead count used when the start request omits one. */
+export const identificationLeadCountDefault = 10;
+
+const companySearchBaseCost = 0.007;
+const companySearchExtraResultCost = 0.001;
+const peopleSearchCost = 0.004;
+const emailLookupCost = 0.012;
+const includedCompanyResults = 10;
+
+function roundIdentificationCost(value: number): number {
+  return Math.round(value * 1_000_000) / 1_000_000;
+}
+
+export interface IdentificationSearchQuote {
+  companySearch: number;
+  contactLookup: number;
+  total: number;
+}
+
+/**
+ * Estimates Exa cost for identifying `leadCount` companies.
+ * Company search bills from the requested count. Contact lookup is a ceiling
+ * that assumes every company gets a people search and an email run.
+ */
+export function identificationSearchQuote(
+  leadCount: number,
+): IdentificationSearchQuote {
+  const extraResults = Math.max(0, leadCount - includedCompanyResults);
+  const companySearch = roundIdentificationCost(
+    companySearchBaseCost + extraResults * companySearchExtraResultCost,
+  );
+  const contactLookup = roundIdentificationCost(
+    leadCount * (peopleSearchCost + emailLookupCost),
+  );
+  return {
+    companySearch,
+    contactLookup,
+    total: roundIdentificationCost(companySearch + contactLookup),
+  };
+}
+
+export const identificationLeadCountInvalidMessage =
+  "Lead count must be a whole number from 1 to 100.";
+
+/**
+ * Reads a start-run lead count. Undefined becomes the default of 10.
+ * @param value - The request body value, or undefined when omitted.
+ */
+export function parseIdentificationLeadCount(
+  value: unknown,
+): number | { message: string } {
+  if (value === undefined) {
+    return identificationLeadCountDefault;
+  }
+
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < identificationLeadCountMin ||
+    value > identificationLeadCountMax
+  ) {
+    return { message: identificationLeadCountInvalidMessage };
+  }
+
+  return value;
+}
+
 export interface LeadWorkflowInput {
   icp: IdealCustomerProfileInput;
   leadIds?: string[];
   /** When true, the run keeps the selected leads and skips identify. */
   useSelectedLeadsOnly?: boolean;
+  /** How many companies identify should search for. Omitted means 10. */
+  leadCount?: number;
 }
 
 export interface IdentifiedLeadCandidate {
@@ -279,6 +352,8 @@ export interface WorkflowRunSummary {
 export interface WorkflowRunDetail extends WorkflowRunSummary {
   steps: WorkflowStep[];
   leads: WorkflowRunLead[];
+  /** Dollar cost recorded for identify, when Exa reported one. */
+  identificationEstimatedCost?: number;
 }
 
 export interface StartWorkflowRunRequest {
@@ -286,6 +361,8 @@ export interface StartWorkflowRunRequest {
   leadIds?: string[];
   /** When true, the run keeps the selected leads and skips identify. */
   useSelectedLeadsOnly?: boolean;
+  /** How many companies identify should search for. Omitted means 10. */
+  leadCount?: number;
 }
 
 export interface StartWorkflowRunResponse {

@@ -1,4 +1,10 @@
 export {
+  identificationLeadCountDefault,
+  identificationLeadCountInvalidMessage,
+  identificationLeadCountMax,
+  identificationLeadCountMin,
+  identificationSearchQuote,
+  parseIdentificationLeadCount,
   qualificationFitLabels,
   qualificationLabelsForScore,
   workflowLeadStatuses,
@@ -81,6 +87,7 @@ export type {
 export type {
   AgentStageResult,
   AgentStageUsage,
+  IdentificationSearchQuote,
   IdentifiedLeadCandidate,
   LeadStructuredReport,
   LeadWorkflowInput,

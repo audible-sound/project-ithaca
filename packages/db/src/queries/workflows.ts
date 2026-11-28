@@ -26,6 +26,8 @@ export type WorkflowRunDraft = {
   userId: string;
   icpId: string;
   status: WorkflowRunStatus;
+  /** How many companies identify should search for. */
+  leadCount: number;
 };
 
 export type WorkflowStepDraft = {
@@ -224,6 +226,7 @@ export async function insertWorkflowRun(
       userId: draft.userId,
       icpId: draft.icpId,
       status: draft.status,
+      leadCount: draft.leadCount,
       errorMessage: null,
       startedAt: null,
       completedAt: null,
@@ -312,6 +315,32 @@ export type TokenUsageByRunRow = {
   completionTokens: number;
   estimatedCost: string;
 };
+
+/**
+ * Returns the identification estimated cost for a workflow run, when recorded.
+ * @param workflowRunId - The run that may have an identification usage row.
+ */
+export async function findIdentificationEstimatedCostByRunId(
+  workflowRunId: string,
+): Promise<string | null> {
+  const rows = await requireDb()
+    .select({ estimatedCost: tokenUsages.estimatedCost })
+    .from(tokenUsages)
+    .where(
+      and(
+        eq(tokenUsages.workflowRunId, workflowRunId),
+        eq(tokenUsages.agentType, "identification"),
+      ),
+    )
+    .limit(1);
+
+  const estimatedCost = rows[0]?.estimatedCost;
+  if (estimatedCost === undefined || estimatedCost === null) {
+    return null;
+  }
+
+  return estimatedCost;
+}
 
 /**
  * Sums prompt tokens, completion tokens, and estimated cost per workflow run.

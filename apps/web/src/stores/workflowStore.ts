@@ -34,6 +34,7 @@ type WorkflowStore = {
     icpId: string;
     leadIds: string[];
     useSelectedLeadsOnly: boolean;
+    leadCount?: number;
   }) => Promise<string | null>;
   retryRun: (
     workflowRunId: string,
@@ -176,7 +177,7 @@ export const useWorkflowStore = create<WorkflowStore>()((set, get) => ({
       });
     }
   },
-  startRun: async ({ icpId, leadIds, useSelectedLeadsOnly }) => {
+  startRun: async ({ icpId, leadIds, useSelectedLeadsOnly, leadCount }) => {
     const trimmedIcpId = icpId.trim();
     if (!trimmedIcpId) {
       set({ startStatus: "error", startMessage: "ICP is required." });
@@ -195,6 +196,8 @@ export const useWorkflowStore = create<WorkflowStore>()((set, get) => ({
     }
     if (useSelectedLeadsOnly) {
       body.useSelectedLeadsOnly = true;
+    } else if (leadCount !== undefined) {
+      body.leadCount = leadCount;
     }
 
     set({ startStatus: "loading", startMessage: null });

@@ -33,6 +33,8 @@ export const workflowRuns = pgTable(
       .notNull()
       .references(() => idealCustomerProfiles.icpId, { onDelete: "restrict" }),
     status: text("status").notNull(),
+    /** How many companies identify should search for. */
+    leadCount: integer("lead_count").notNull().default(10),
     errorMessage: text("error_message"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),

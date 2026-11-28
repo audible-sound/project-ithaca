@@ -2,6 +2,7 @@ import {
   claimFailedWorkflowRunLead,
   claimFailedWorkflowStep,
   findIdealCustomerProfileById,
+  findIdentificationEstimatedCostByRunId,
   findWorkflowRunById,
   findWorkflowStepByRunAndType,
   insertWorkflowRun,
@@ -24,6 +25,8 @@ import {
   runLeadWorkflow,
 } from "@ithaca/orchestrator";
 import {
+  identificationLeadCountDefault,
+  parseIdentificationLeadCount,
   workflowLeadStatuses,
   workflowRunStatuses,
   workflowStages,
@@ -267,6 +270,22 @@ function isUseSelectedLeadsOnlyError(
   return typeof value !== "boolean";
 }
 
+function readLeadCount(
+  body: Record<string, unknown>,
+): number | { message: string } {
+  if (!Object.hasOwn(body, "leadCount") || body.leadCount === undefined) {
+    return parseIdentificationLeadCount(undefined);
+  }
+
+  return parseIdentificationLeadCount(body.leadCount);
+}
+
+function isLeadCountError(
+  value: number | { message: string },
+): value is { message: string } {
+  return typeof value !== "number";
+}
+
 // Starts a workflow run.
 workflowRouter.post("/runs", async (req, res) => {
   const userId = req.auth?.sub;
@@ -308,6 +327,12 @@ workflowRouter.post("/runs", async (req, res) => {
     return;
   }
 
+  const leadCount = readLeadCount(body);
+  if (isLeadCountError(leadCount)) {
+    res.status(400).json(leadCount);
+    return;
+  }
+
   try {
     const profile = await findIdealCustomerProfileById(icpId, userId);
     if (!profile) {
@@ -329,10 +354,15 @@ workflowRouter.post("/runs", async (req, res) => {
       }
     }
 
+    const storedLeadCount = useSelectedLeadsOnly
+      ? identificationLeadCountDefault
+      : leadCount;
+
     const run = await insertWorkflowRun({
       userId,
       icpId,
       status: "pending",
+      leadCount: storedLeadCount,
     });
     await insertWorkflowSteps(
       workflowStepTypes.map((stepType) => ({
@@ -360,6 +390,7 @@ workflowRouter.post("/runs", async (req, res) => {
       icp,
       leadIds,
       useSelectedLeadsOnly,
+      ...(useSelectedLeadsOnly ? {} : { leadCount }),
     }).catch((err: unknown) => {
       console.error(err);
     });
@@ -414,11 +445,19 @@ workflowRouter.get("/runs/:workflowRunId", async (req, res) => {
 
     const steps = await listWorkflowStepsByRunId(workflowRunId);
     const leads = await listWorkflowRunLeadsByRunId(workflowRunId);
+    const identificationCost =
+      await findIdentificationEstimatedCostByRunId(workflowRunId);
     const response: WorkflowRunDetail = {
       ...mapRunSummary(row),
       steps: steps.map(mapStep),
       leads: leads.map(mapRunLead),
     };
+    if (identificationCost !== null) {
+      const estimatedCost = Number(identificationCost);
+      if (!Number.isNaN(estimatedCost)) {
+        response.identificationEstimatedCost = estimatedCost;
+      }
+    }
     res.status(200).json(response);
   } catch (err) {
     sendFailure(res, err);
@@ -556,6 +595,7 @@ workflowRouter.post("/runs/:workflowRunId/retry", async (req, res) => {
       userId,
       icp,
       firstAttemptCount: claimedStep.attemptCount,
+      leadCount: row.leadCount,
     }).catch((err: unknown) => {
       console.error(err);
     });

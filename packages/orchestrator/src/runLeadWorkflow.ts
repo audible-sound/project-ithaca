@@ -41,7 +41,10 @@ import type {
   WorkflowStep as WorkflowStepRow,
   WorkflowStepStatusPatch,
 } from "@ithaca/db";
-import { workflowStepTypes } from "@ithaca/shared";
+import {
+  identificationLeadCountDefault,
+  workflowStepTypes,
+} from "@ithaca/shared";
 import type {
   AgentStageResult,
   IdentifiedLeadCandidate,
@@ -629,6 +632,18 @@ async function failIdentify(
 /**
  * Runs identify, then qualify, summarize, and draft for each lead on its own.
  */
+function resolveLeadCount(leadCount: number | undefined): number {
+  if (
+    leadCount !== undefined &&
+    Number.isInteger(leadCount) &&
+    leadCount >= 1
+  ) {
+    return leadCount;
+  }
+
+  return identificationLeadCountDefault;
+}
+
 export async function runLeadWorkflow(
   input: RunLeadWorkflowInput,
 ): Promise<LeadWorkflowResult> {
@@ -639,6 +654,7 @@ export async function runLeadWorkflow(
     defaultPersistence,
     defaultStageRunners,
     input.useSelectedLeadsOnly === true,
+    resolveLeadCount(input.leadCount),
   );
 }
 
@@ -650,6 +666,7 @@ export async function runPersisted(
   persistence: WorkflowPersistence,
   stageRunners: WorkflowStageRunners = defaultStageRunners,
   useSelectedLeadsOnly = false,
+  leadCount = identificationLeadCountDefault,
 ): Promise<LeadWorkflowResult> {
   await persistence.updateRun(workflowRunId, {
     status: "running",
@@ -765,8 +782,9 @@ export async function runPersisted(
               excludeCompanyNames: identifyAttached.map(
                 (lead) => lead.companyName,
               ),
+              limit: leadCount,
             })
-        : () => stageRunners.identify(icp);
+        : () => stageRunners.identify(icp, { limit: leadCount });
 
     try {
       const attempted = await callAgentWithRetry(
@@ -1464,6 +1482,8 @@ export type RetryFailedIdentifyInput = {
   icp: IdealCustomerProfileInput;
   /** Attempt count already set by the claim. */
   firstAttemptCount: number;
+  /** How many companies identify should search for. Omitted means 10. */
+  leadCount?: number;
 };
 
 async function reopenStep(
@@ -2118,6 +2138,7 @@ export async function retryFailedIdentify(
   stageRunners: WorkflowStageRunners = defaultStageRunners,
 ): Promise<LeadWorkflowResult> {
   const { workflowRunId, userId, icp, firstAttemptCount } = input;
+  const leadCount = resolveLeadCount(input.leadCount);
 
   await persistence.updateRun(workflowRunId, {
     status: "running",
@@ -2163,8 +2184,9 @@ export async function retryFailedIdentify(
       ? stageRunners.identify(icp, {
           excludeWebsites,
           excludeCompanyNames: identifyAttached.map((lead) => lead.companyName),
+          limit: leadCount,
         })
-      : stageRunners.identify(icp);
+      : stageRunners.identify(icp, { limit: leadCount });
 
   const agentStartedAt = new Date();
   let identifyResult: AgentStageResult;

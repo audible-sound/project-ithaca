@@ -211,6 +211,8 @@ export type IdentifyLeadsOptions = {
   excludeWebsites?: string[];
   /** Company names already on the run. A same-name hit is dropped before contact lookup. */
   excludeCompanyNames?: string[];
+  /** How many companies Exa should return. Omitted uses the Exa default of 10. */
+  limit?: number;
 };
 
 /**
@@ -295,6 +297,7 @@ export async function identifyLeads(
       ? {}
       : { companySizeMax: icp.companySizeMax }),
     ...(excludeDomains.length > 0 ? { excludeDomains } : {}),
+    ...(options?.limit === undefined ? {} : { limit: options.limit }),
   });
   const excludedNames = excludedCompanyNameSet(options?.excludeCompanyNames);
   const companies = search.companies.filter(

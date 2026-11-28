@@ -9,6 +9,7 @@ import { useIcpStore } from "../../stores/icpStore";
 import { WorkflowLeadTable } from "./components/WorkflowLeadTable";
 import { WorkflowStatusText } from "./components/WorkflowStatusText";
 import { WorkflowStepTable } from "./components/WorkflowStepTable";
+import { formatUsd } from "../../utils/money";
 import { formatWorkflowTime, noMatchingCompaniesMessage } from "./workflowLabels";
 import { useWorkflowStore } from "../../stores/workflowStore";
 
@@ -86,6 +87,12 @@ export function WorkflowRunPage(): ReactElement {
               ) : null}
               <WorkflowStatusText status={visibleRun.status} />
             </Stack>
+            {visibleRun.identificationEstimatedCost !== undefined ? (
+              <Typography variant="body2" color="text.secondary">
+                Identification cost{" "}
+                {formatUsd(visibleRun.identificationEstimatedCost)}
+              </Typography>
+            ) : null}
           </>
         ) : null}
       </Stack>
