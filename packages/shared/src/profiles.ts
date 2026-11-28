@@ -1,3 +1,5 @@
+import type { QualificationWeights } from "./qualificationWeights.js";
+
 export interface IdealCustomerProfileInput {
   name: string;
   industries?: string[];
@@ -14,6 +16,8 @@ export interface IdealCustomerProfileInput {
   budgetNotes?: string;
   /** Need statement used only when qualifying a lead. Omitted when unrestricted. */
   businessNeedDescription?: string;
+  /** Relative 1–5 contribution for each filled qualification feature. */
+  qualificationWeights?: QualificationWeights;
   outreachTone?: string;
   messageConstraints?: string;
 }
@@ -42,6 +46,8 @@ export interface IdealCustomerProfile {
   budgetNotes: string;
   businessNeedKeywords: string[];
   businessNeedDescription: string;
+  /** Relative 1–5 contribution for each filled qualification feature. */
+  qualificationWeights: QualificationWeights;
   outreachTone: string | null;
   messageConstraints: string | null;
   isActive: boolean;

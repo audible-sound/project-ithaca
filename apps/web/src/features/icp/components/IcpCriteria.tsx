@@ -8,6 +8,8 @@ import {
   businessNeedDescriptionText,
   businessNeedKeywordsText,
   companySizeText,
+  contributionLabel,
+  contributionText,
   industriesExcludeText,
   industriesText,
   locationText,
@@ -70,6 +72,11 @@ export function IcpCriteria({ profile }: IcpCriteriaProps): ReactElement {
   const keywords = businessNeedKeywordsText(profile);
   const description = businessNeedDescriptionText(profile);
   const businessNeedUnrestricted = keywords === null && description === null;
+  const industryContribution = contributionText(profile, "industry");
+  const locationContribution = contributionText(profile, "location");
+  const companySizeContribution = contributionText(profile, "companySize");
+  const budgetContribution = contributionText(profile, "budget");
+  const businessNeedsContribution = contributionText(profile, "businessNeeds");
 
   return (
     <Paper elevation={0} sx={{ p: 3, border: 1, borderColor: "divider" }}>
@@ -81,12 +88,30 @@ export function IcpCriteria({ profile }: IcpCriteriaProps): ReactElement {
             label="Industries exclude"
             value={industriesExcludeText(profile)}
           />
+          {industryContribution ? (
+            <CriterionRow
+              label={contributionLabel("industry")}
+              value={industryContribution}
+            />
+          ) : null}
         </Section>
         <Section title="Location">
           <CriterionRow label="Location" value={locationText(profile)} />
+          {locationContribution ? (
+            <CriterionRow
+              label={contributionLabel("location")}
+              value={locationContribution}
+            />
+          ) : null}
         </Section>
         <Section title="Company size">
           <CriterionRow label="Company size" value={companySizeText(profile)} />
+          {companySizeContribution ? (
+            <CriterionRow
+              label={contributionLabel("companySize")}
+              value={companySizeContribution}
+            />
+          ) : null}
         </Section>
         <Section title="Budget">
           {budgetUnrestricted ? (
@@ -97,6 +122,12 @@ export function IcpCriteria({ profile }: IcpCriteriaProps): ReactElement {
           ) : null}
           {budgetNotes.length > 0 ? (
             <CriterionRow label="Budget notes" value={budgetNotes} />
+          ) : null}
+          {budgetContribution ? (
+            <CriterionRow
+              label={contributionLabel("budget")}
+              value={budgetContribution}
+            />
           ) : null}
         </Section>
         <Section title="Business need">
@@ -111,6 +142,12 @@ export function IcpCriteria({ profile }: IcpCriteriaProps): ReactElement {
               label="Business-need description"
               value={description}
               preserveLines
+            />
+          ) : null}
+          {businessNeedsContribution ? (
+            <CriterionRow
+              label={contributionLabel("businessNeeds")}
+              value={businessNeedsContribution}
             />
           ) : null}
         </Section>

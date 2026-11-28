@@ -325,15 +325,24 @@ export function LeadPipeline({ lead }: LeadPipelineProps): ReactElement {
                           {lead.qualification.explanation}
                         </Typography>
                       ) : null}
-                      {lead.qualification.criteria.map((criterion) => (
-                        <Typography
-                          key={criterion.name}
-                          variant="body2"
-                          color="text.secondary"
-                        >
-                          {criterion.name} · {capitalize(criterion.result)}
-                        </Typography>
-                      ))}
+                      {lead.qualification.criteria.map((criterion) => {
+                        const parts = [
+                          criterion.name,
+                          capitalize(criterion.result),
+                        ];
+                        if (criterion.sharePercent !== undefined) {
+                          parts.push(`${criterion.sharePercent}%`);
+                        }
+                        return (
+                          <Typography
+                            key={criterion.name}
+                            variant="body2"
+                            color="text.secondary"
+                          >
+                            {parts.join(" · ")}
+                          </Typography>
+                        );
+                      })}
                       {lead.qualification.evidence.map((item, evidenceIndex) => (
                         <Typography
                           key={`${item}-${evidenceIndex}`}

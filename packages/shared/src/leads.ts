@@ -144,6 +144,12 @@ export interface LeadSource {
 export interface LeadQualificationCriterion {
   name: string;
   result: string;
+  /** Per-check score from 0 to 100 when the agent judged this check. */
+  score?: number;
+  /** Relative 1–5 weight of the feature this check belongs to. */
+  weight?: number;
+  /** Share of the suitability score from the judged features, as an integer percent. */
+  sharePercent?: number;
 }
 
 /**

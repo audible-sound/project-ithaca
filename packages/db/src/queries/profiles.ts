@@ -20,6 +20,7 @@ export type IdealCustomerProfileDraft = {
   budgetNotes: string;
   businessNeedKeywords: string[];
   businessNeedDescription: string;
+  qualificationWeights: Record<string, number>;
   outreachTone: string | null;
   messageConstraints: string | null;
   isActive: boolean;
@@ -140,6 +141,7 @@ export async function insertIdealCustomerProfile(
       outreachTone: draft.outreachTone,
       messageConstraints: draft.messageConstraints,
       otherCriteria: {},
+      qualificationWeights: draft.qualificationWeights,
       isActive: draft.isActive,
       createdAt: now,
       updatedAt: now,
@@ -194,6 +196,7 @@ export async function updateIdealCustomerProfile(
       outreachTone: draft.outreachTone,
       messageConstraints: draft.messageConstraints,
       otherCriteria: {},
+      qualificationWeights: draft.qualificationWeights,
       updatedAt: new Date(),
     })
     .where(

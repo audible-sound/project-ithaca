@@ -31,6 +31,9 @@ export const idealCustomerProfiles = pgTable(
     outreachTone: text("outreach_tone"),
     messageConstraints: text("message_constraints"),
     otherCriteria: jsonb("other_criteria").default(sql`'{}'::jsonb`),
+    qualificationWeights: jsonb("qualification_weights")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     isActive: boolean("is_active").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }),

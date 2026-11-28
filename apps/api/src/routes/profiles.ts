@@ -8,12 +8,13 @@ import {
   updateIdealCustomerProfileActive,
   type IdealCustomerProfileCriteria,
 } from "@ithaca/db";
-import type {
-  CreateIdealCustomerProfileResponse,
-  DeleteIdealCustomerProfileResponse,
-  ListIdealCustomerProfilesResponse,
-  UpdateIdealCustomerProfileActiveResponse,
-  UpdateIdealCustomerProfileResponse,
+import {
+  normalizeQualificationWeights,
+  type CreateIdealCustomerProfileResponse,
+  type DeleteIdealCustomerProfileResponse,
+  type ListIdealCustomerProfilesResponse,
+  type UpdateIdealCustomerProfileActiveResponse,
+  type UpdateIdealCustomerProfileResponse,
 } from "@ithaca/shared";
 import { Router } from "express";
 import { sendFailure, signedInUserId } from "../lib/http.js";
@@ -104,6 +105,8 @@ function readProfileCriteria(
   const city = readText(body.city);
   const budgetCurrency = readText(body.budgetCurrency);
   const budgetNotes = readText(body.budgetNotes);
+  const businessNeedKeywords = readStringList(body.businessNeedKeywords);
+  const businessNeedDescription = readText(body.businessNeedDescription);
   const criteriaError = profileCriteriaError({
     name,
     industries: industriesInclude,
@@ -122,6 +125,28 @@ function readProfileCriteria(
     return { message: criteriaError };
   }
 
+  const locations = readStringList(body.locations);
+  const weights = normalizeQualificationWeights(
+    {
+      industries: industriesInclude,
+      locations,
+      country,
+      region,
+      city,
+      companySizeMin,
+      companySizeMax,
+      budgetMin,
+      budgetMax,
+      budgetNotes,
+      businessNeedKeywords,
+      businessNeedDescription,
+    },
+    body.qualificationWeights,
+  );
+  if ("message" in weights) {
+    return weights;
+  }
+
   return {
     name,
     industriesInclude,
@@ -129,15 +154,16 @@ function readProfileCriteria(
     country,
     region,
     city,
-    locations: readStringList(body.locations),
+    locations,
     companySizeMin,
     companySizeMax,
     budgetCurrency: normalizedBudgetCurrency(budgetCurrency),
     budgetMin,
     budgetMax,
     budgetNotes,
-    businessNeedKeywords: readStringList(body.businessNeedKeywords),
-    businessNeedDescription: readText(body.businessNeedDescription),
+    businessNeedKeywords,
+    businessNeedDescription,
+    qualificationWeights: weights.weights,
     outreachTone: readOptionalText(body.outreachTone),
     messageConstraints: readOptionalText(body.messageConstraints),
   };

@@ -1,5 +1,8 @@
 import type { IdealCustomerProfile as IdealCustomerProfileRow } from "@ithaca/db";
-import type { IdealCustomerProfile } from "@ithaca/shared";
+import {
+  resolveQualificationWeights,
+  type IdealCustomerProfile,
+} from "@ithaca/shared";
 import { asRecord, readStringList, readText, toIso } from "./parse.js";
 
 function readAmount(record: Record<string, unknown>, key: string): number | null {
@@ -64,6 +67,24 @@ export function mapProfile(row: IdealCustomerProfileRow): IdealCustomerProfile {
     : readText(needRecord.description);
   const businessNeedDescription =
     storedDescription || readText(otherCriteria.businessNeedDescription);
+  const budgetNotes = readText(budget.notes);
+  const qualificationWeights = resolveQualificationWeights(
+    {
+      industries,
+      locations,
+      country,
+      region,
+      city,
+      companySizeMin: row.companySizeMin,
+      companySizeMax: row.companySizeMax,
+      budgetMin,
+      budgetMax,
+      budgetNotes,
+      businessNeedKeywords,
+      businessNeedDescription,
+    },
+    row.qualificationWeights,
+  );
 
   return {
     icpId: row.icpId,
@@ -79,9 +100,10 @@ export function mapProfile(row: IdealCustomerProfileRow): IdealCustomerProfile {
     budgetCurrency: readText(budget.currency),
     budgetMin,
     budgetMax,
-    budgetNotes: readText(budget.notes),
+    budgetNotes,
     businessNeedKeywords,
     businessNeedDescription,
+    qualificationWeights,
     outreachTone: row.outreachTone,
     messageConstraints: row.messageConstraints,
     isActive: row.isActive,

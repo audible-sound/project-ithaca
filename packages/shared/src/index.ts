@@ -72,6 +72,25 @@ export type {
   UpdateLeadRequest,
   UpdateLeadResponse,
 } from "./leads.js";
+export {
+  defaultQualificationWeight,
+  filledQualificationFeatures,
+  maxQualificationWeight,
+  minQualificationWeight,
+  normalizeQualificationWeights,
+  qualificationWeightFeatures,
+  qualificationWeightInvalidMessage,
+  qualificationWeightRequiresMessage,
+  qualificationWeightShares,
+  resolveQualificationWeights,
+  weightedSuitabilityScore,
+} from "./qualificationWeights.js";
+export type {
+  JudgedFeatureScore,
+  QualificationWeightCriteria,
+  QualificationWeightFeature,
+  QualificationWeights,
+} from "./qualificationWeights.js";
 export type {
   CreateIdealCustomerProfileRequest,
   CreateIdealCustomerProfileResponse,

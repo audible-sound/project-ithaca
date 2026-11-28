@@ -1,12 +1,15 @@
-import type {
-  CreateIdealCustomerProfileRequest,
-  CreateIdealCustomerProfileResponse,
-  DeleteIdealCustomerProfileResponse,
-  IdealCustomerProfile,
-  ListIdealCustomerProfilesResponse,
-  UpdateIdealCustomerProfileActiveResponse,
-  UpdateIdealCustomerProfileRequest,
-  UpdateIdealCustomerProfileResponse,
+import {
+  defaultQualificationWeight,
+  filledQualificationFeatures,
+  type CreateIdealCustomerProfileRequest,
+  type CreateIdealCustomerProfileResponse,
+  type DeleteIdealCustomerProfileResponse,
+  type IdealCustomerProfile,
+  type ListIdealCustomerProfilesResponse,
+  type QualificationWeights,
+  type UpdateIdealCustomerProfileActiveResponse,
+  type UpdateIdealCustomerProfileRequest,
+  type UpdateIdealCustomerProfileResponse,
 } from "@ithaca/shared";
 import { create } from "zustand";
 import { apiUrl, authToken, readJson } from "./api";
@@ -27,6 +30,11 @@ export type IcpFormValues = {
   budgetNotes: string;
   businessNeedKeywords: string;
   businessNeedDescription: string;
+  weightIndustry: number;
+  weightCompanySize: number;
+  weightLocation: number;
+  weightBudget: number;
+  weightBusinessNeeds: number;
   outreachTone: string;
   messageConstraints: string;
 };
@@ -179,6 +187,22 @@ function profileRequest(
     return { message: "Country is required when a region or city is set." };
   }
 
+  const businessNeedKeywords = splitList(values.businessNeedKeywords);
+  const businessNeedDescription = values.businessNeedDescription.trim();
+  const qualificationWeights = formQualificationWeights(values, {
+    industries,
+    country,
+    region,
+    city,
+    companySizeMin,
+    companySizeMax,
+    budgetMin,
+    budgetMax,
+    budgetNotes,
+    businessNeedKeywords,
+    businessNeedDescription,
+  });
+
   const body: UpdateIdealCustomerProfileRequest = {
     name,
     industries,
@@ -188,8 +212,9 @@ function profileRequest(
     city,
     budgetCurrency: budgetCurrency.toUpperCase(),
     budgetNotes,
-    businessNeedKeywords: splitList(values.businessNeedKeywords),
-    businessNeedDescription: values.businessNeedDescription.trim(),
+    businessNeedKeywords,
+    businessNeedDescription,
+    qualificationWeights,
     outreachTone: values.outreachTone.trim(),
     messageConstraints: values.messageConstraints.trim(),
   };
@@ -198,6 +223,92 @@ function profileRequest(
   withNumber(body, "budgetMin", budgetMin);
   withNumber(body, "budgetMax", budgetMax);
   return { body };
+}
+
+function formQualificationWeights(
+  values: IcpFormValues,
+  criteria: {
+    industries: string[];
+    country: string;
+    region: string;
+    city: string;
+    companySizeMin: number | undefined;
+    companySizeMax: number | undefined;
+    budgetMin: number | undefined;
+    budgetMax: number | undefined;
+    budgetNotes: string;
+    businessNeedKeywords: string[];
+    businessNeedDescription: string;
+  },
+): QualificationWeights {
+  const filled = new Set(
+    filledQualificationFeatures({
+      industries: criteria.industries,
+      country: criteria.country,
+      region: criteria.region,
+      city: criteria.city,
+      companySizeMin: criteria.companySizeMin ?? null,
+      companySizeMax: criteria.companySizeMax ?? null,
+      budgetMin: criteria.budgetMin ?? null,
+      budgetMax: criteria.budgetMax ?? null,
+      budgetNotes: criteria.budgetNotes,
+      businessNeedKeywords: criteria.businessNeedKeywords,
+      businessNeedDescription: criteria.businessNeedDescription,
+    }),
+  );
+
+  const weights: QualificationWeights = {};
+  if (filled.has("industry")) {
+    weights.industry = values.weightIndustry;
+  }
+  if (filled.has("companySize")) {
+    weights.companySize = values.weightCompanySize;
+  }
+  if (filled.has("location")) {
+    weights.location = values.weightLocation;
+  }
+  if (filled.has("budget")) {
+    weights.budget = values.weightBudget;
+  }
+  if (filled.has("businessNeeds")) {
+    weights.businessNeeds = values.weightBusinessNeeds;
+  }
+  return weights;
+}
+
+/** Live weights for share captions while editing the form. */
+export function liveFormWeights(values: IcpFormValues): QualificationWeights {
+  const industries = splitList(values.industriesInclude);
+  const companySizeMin = readWholeNumber(values.companySizeMin);
+  const companySizeMax = readWholeNumber(values.companySizeMax);
+  const budgetMin = readWholeNumber(values.budgetMin);
+  const budgetMax = readWholeNumber(values.budgetMax);
+  const budgetNotes = values.budgetNotes.trim();
+  const businessNeedKeywords = splitList(values.businessNeedKeywords);
+  const businessNeedDescription = values.businessNeedDescription.trim();
+
+  return formQualificationWeights(values, {
+    industries,
+    country: values.country.trim(),
+    region: values.region.trim(),
+    city: values.city.trim(),
+    companySizeMin:
+      companySizeMin === "invalid" ? undefined : companySizeMin,
+    companySizeMax:
+      companySizeMax === "invalid" ? undefined : companySizeMax,
+    budgetMin: budgetMin === "invalid" ? undefined : budgetMin,
+    budgetMax: budgetMax === "invalid" ? undefined : budgetMax,
+    budgetNotes,
+    businessNeedKeywords,
+    businessNeedDescription,
+  });
+}
+
+export function weightFromProfile(
+  profile: IdealCustomerProfile,
+  feature: keyof QualificationWeights,
+): number {
+  return profile.qualificationWeights[feature] ?? defaultQualificationWeight;
 }
 
 export const useIcpStore = create<IcpStore>()((set, get) => ({

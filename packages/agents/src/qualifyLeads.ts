@@ -1,6 +1,15 @@
 import { generateJson } from "@ithaca/ai-model";
 import type { JsonModelRequest, JsonModelResponse } from "@ithaca/ai-model";
-import { qualificationLabelsForScore } from "@ithaca/shared";
+import {
+  defaultQualificationWeight,
+  qualificationLabelsForScore,
+  qualificationWeightShares,
+  resolveQualificationWeights,
+  weightedSuitabilityScore,
+  type JudgedFeatureScore,
+  type QualificationWeightFeature,
+  type QualificationWeights,
+} from "@ithaca/shared";
 import type {
   AgentStageResult,
   IdealCustomerProfileInput,
@@ -19,16 +28,19 @@ const qualificationSystem = [
   "You qualify one B2B sales lead against an ideal customer profile.",
   "Return a JSON object for that lead only.",
   "score is an integer from 0 to 100. 100 is a complete fit and 0 is no fit.",
-  "explanation states how the score was measured.",
-  "evidence lists the company facts that support the score.",
-  "criteria lists each profile check from the prompt. name is the check name given there. result is the short outcome.",
+  "explanation states how each check was measured.",
+  "evidence lists the company facts that support the checks.",
+  "criteria lists each profile check from the prompt. name is the check name given there. result is the short outcome. score is an integer from 0 to 100 for that check.",
   "leadId must be the lead id from the prompt.",
 ].join(" ");
 const extraCriterionRule = [
-  "Budget and the business-need description, when listed in the prompt, are extra checks.",
+  "Budget, business need keywords, and the business-need description, when listed in the prompt, are extra checks.",
   "Judge them only from facts already in the prompt, mainly the company description.",
-  "If the lead does not mention that budget or need, leave the score on the other criteria and do not add a failed check for the gap.",
-  "Raise or lower the score only when a stated fact supports or contradicts the check.",
+  "If the lead does not mention that budget or need, omit that optional check.",
+  "Raise or lower a check score only when a stated fact supports or contradicts the check.",
+].join(" ");
+const excludedIndustriesRule = [
+  "Excluded industries score is 0 when the company industry matches an excluded industry, otherwise 100.",
 ].join(" ");
 
 const industryCheck = "Industry";
@@ -38,8 +50,29 @@ const companySizeCheck = "Company size";
 const businessNeedKeywordsCheck = "Business need keywords";
 const budgetCheck = "Budget";
 const businessNeedDescriptionCheck = "Business-need description";
+const notJudgedResult = "Not judged";
+const excludedDisqualified =
+  "Excluded industries disqualified the lead.";
 const noCriteriaContributed =
   "No ideal-customer criteria contributed to the score.";
+
+const featureLabels: Record<QualificationWeightFeature, string> = {
+  industry: "Industry",
+  companySize: "Company size",
+  location: "Location",
+  budget: "Budget",
+  businessNeeds: "Business needs",
+};
+
+const checkFeature: Record<string, QualificationWeightFeature | null> = {
+  [industryCheck]: "industry",
+  [companySizeCheck]: "companySize",
+  [locationCheck]: "location",
+  [budgetCheck]: "budget",
+  [businessNeedKeywordsCheck]: "businessNeeds",
+  [businessNeedDescriptionCheck]: "businessNeeds",
+  [excludedIndustriesCheck]: null,
+};
 
 const qualificationResponseSchema = {
   type: "OBJECT",
@@ -58,8 +91,9 @@ const qualificationResponseSchema = {
         properties: {
           name: { type: "STRING" },
           result: { type: "STRING" },
+          score: { type: "INTEGER", minimum: 0, maximum: 100 },
         },
-        required: ["name", "result"],
+        required: ["name", "result", "score"],
       },
     },
   },
@@ -194,11 +228,11 @@ function profileChecks(icp: IdealCustomerProfileInput): ProfileChecks {
   if (hasCompanySize(icp)) {
     required.push(companySizeCheck);
   }
-  if (hasText(icp.businessNeedKeywords)) {
-    required.push(businessNeedKeywordsCheck);
-  }
 
   const optional: string[] = [];
+  if (hasText(icp.businessNeedKeywords)) {
+    optional.push(businessNeedKeywordsCheck);
+  }
   if (hasBudgetCheck(icp)) {
     optional.push(budgetCheck);
   }
@@ -219,13 +253,17 @@ function checkLines(icp: IdealCustomerProfileInput): string[] {
 
   if (checks.required.length > 0) {
     lines.push(
-      "Each required check must appear once in criteria. name is that check. result is the short outcome.",
+      "Each required check must appear once in criteria. name is that check. result is the short outcome. score is 0 to 100 for that check.",
     );
+  }
+
+  if (hasText(icp.industriesExclude)) {
+    lines.push(excludedIndustriesRule);
   }
 
   if (checks.optional.length > 0) {
     lines.push(
-      `Optional checks: ${checks.optional.join(", ")}. Include an optional check only when a stated fact supports or contradicts it.`,
+      `Optional checks: ${checks.optional.join(", ")}. Include an optional check only when a stated fact supports or contradicts it. Omit it when the lead does not mention that check.`,
     );
   }
 
@@ -235,6 +273,7 @@ function checkLines(icp: IdealCustomerProfileInput): string[] {
 
 function hasExtraCriterion(icp: IdealCustomerProfileInput): boolean {
   return (
+    hasText(icp.businessNeedKeywords) ||
     budgetAmount(icp) !== undefined ||
     trimmedOrUndefined(icp.budgetNotes) !== undefined ||
     trimmedOrUndefined(icp.businessNeedDescription) !== undefined
@@ -242,11 +281,35 @@ function hasExtraCriterion(icp: IdealCustomerProfileInput): boolean {
 }
 
 function qualificationSystemFor(icp: IdealCustomerProfileInput): string {
-  if (!hasExtraCriterion(icp)) {
-    return qualificationSystem;
+  const parts = [qualificationSystem];
+  if (hasExtraCriterion(icp)) {
+    parts.push(extraCriterionRule);
   }
+  if (hasText(icp.industriesExclude)) {
+    parts.push(excludedIndustriesRule);
+  }
+  return parts.join(" ");
+}
 
-  return `${qualificationSystem} ${extraCriterionRule}`;
+function profileWeights(icp: IdealCustomerProfileInput): QualificationWeights {
+  return resolveQualificationWeights(
+    {
+      industries: icp.industries,
+      locations: icp.locations,
+      companySizeMin: icp.companySizeMin ?? null,
+      companySizeMax: icp.companySizeMax ?? null,
+      budgetMin: icp.budgetMin ?? null,
+      budgetMax: icp.budgetMax ?? null,
+      budgetNotes: icp.budgetNotes,
+      businessNeedKeywords: icp.businessNeedKeywords,
+      businessNeedDescription: icp.businessNeedDescription,
+    },
+    icp.qualificationWeights ?? {},
+  );
+}
+
+function hasWeightedFeatures(weights: QualificationWeights): boolean {
+  return Object.keys(weights).length > 0;
 }
 
 function contactText(contact: WorkflowLeadContact | undefined): string {
@@ -343,7 +406,24 @@ function readCriteria(
       throw new Error(`Lead ${leadId} qualification criteria are invalid.`);
     }
 
-    return { name, result };
+    if (
+      typeof item.score !== "number" ||
+      !Number.isInteger(item.score) ||
+      item.score < 0 ||
+      item.score > 100
+    ) {
+      throw new Error(`Lead ${leadId} qualification criteria are invalid.`);
+    }
+
+    if (
+      name === excludedIndustriesCheck &&
+      item.score !== 0 &&
+      item.score !== 100
+    ) {
+      throw new Error(`Lead ${leadId} qualification criteria are invalid.`);
+    }
+
+    return { name, result, score: item.score };
   });
 }
 
@@ -379,24 +459,137 @@ function acceptedCriteria(
     const criterion = byName.get(name);
     if (criterion !== undefined) {
       ordered.push(criterion);
+      continue;
+    }
+
+    if (checks.optional.includes(name)) {
+      ordered.push({ name, result: notJudgedResult });
     }
   }
 
   return ordered;
 }
 
+function isJudgedCriterion(criterion: LeadQualificationCriterion): boolean {
+  return (
+    criterion.result !== notJudgedResult &&
+    typeof criterion.score === "number"
+  );
+}
+
+function judgedFeatureScores(
+  criteria: readonly LeadQualificationCriterion[],
+  weights: QualificationWeights,
+): JudgedFeatureScore[] {
+  const scoresByFeature = new Map<
+    QualificationWeightFeature,
+    number[]
+  >();
+
+  for (const criterion of criteria) {
+    const feature = checkFeature[criterion.name];
+    if (feature === undefined || feature === null) {
+      continue;
+    }
+
+    if (!isJudgedCriterion(criterion) || criterion.score === undefined) {
+      continue;
+    }
+
+    const existing = scoresByFeature.get(feature) ?? [];
+    existing.push(criterion.score);
+    scoresByFeature.set(feature, existing);
+  }
+
+  const judged: JudgedFeatureScore[] = [];
+  for (const [feature, scores] of scoresByFeature) {
+    const weight = weights[feature];
+    if (weight === undefined) {
+      continue;
+    }
+
+    const score =
+      scores.length === 1
+        ? (scores[0] as number)
+        : Math.round(
+            scores.reduce((sum, value) => sum + value, 0) / scores.length,
+          );
+    judged.push({ feature, score, weight });
+  }
+
+  return judged;
+}
+
+function withShareAndWeight(
+  criteria: readonly LeadQualificationCriterion[],
+  judged: readonly JudgedFeatureScore[],
+): LeadQualificationCriterion[] {
+  const judgedWeights: QualificationWeights = {};
+  for (const entry of judged) {
+    judgedWeights[entry.feature] = entry.weight;
+  }
+  const shares = qualificationWeightShares(judgedWeights);
+
+  return criteria.map((criterion) => {
+    const feature = checkFeature[criterion.name];
+    if (feature === undefined || feature === null) {
+      return { name: criterion.name, result: criterion.result, score: criterion.score };
+    }
+
+    if (!isJudgedCriterion(criterion)) {
+      return { name: criterion.name, result: notJudgedResult };
+    }
+
+    const weight = judgedWeights[feature] ?? defaultQualificationWeight;
+    const sharePercent = shares[feature];
+    const next: LeadQualificationCriterion = {
+      name: criterion.name,
+      result: criterion.result,
+      score: criterion.score,
+      weight,
+    };
+    if (sharePercent !== undefined) {
+      next.sharePercent = sharePercent;
+    }
+    return next;
+  });
+}
+
 function explanationWithCriteria(
   modelExplanation: string,
   criteria: readonly LeadQualificationCriterion[],
+  judged: readonly JudgedFeatureScore[],
+  disqualified: boolean,
 ): string {
-  if (criteria.length === 0) {
-    return `${modelExplanation} ${noCriteriaContributed}`;
+  const contributed = criteria.filter(
+    (criterion) =>
+      checkFeature[criterion.name] !== null &&
+      checkFeature[criterion.name] !== undefined &&
+      isJudgedCriterion(criterion),
+  );
+
+  if (contributed.length === 0 && judged.length === 0) {
+    const base = `${modelExplanation} ${noCriteriaContributed}`;
+    return disqualified ? `${base} ${excludedDisqualified}` : base;
   }
 
-  const contributed = criteria
+  const contributedText = contributed
     .map((criterion) => `${criterion.name} (${criterion.result})`)
     .join(", ");
-  return `${modelExplanation} Criteria that contributed: ${contributed}.`;
+  const weightText = judged
+    .map((entry) => `${featureLabels[entry.feature]} ${entry.weight}`)
+    .join(", ");
+  const parts = [
+    modelExplanation,
+    `Criteria that contributed: ${contributedText}.`,
+  ];
+  if (weightText.length > 0) {
+    parts.push(`Weights used: ${weightText}.`);
+  }
+  if (disqualified) {
+    parts.push(excludedDisqualified);
+  }
+  return parts.join(" ");
 }
 
 function parseQualification(
@@ -435,18 +628,45 @@ function parseQualification(
     throw new Error(`Lead ${leadId} qualification explanation is missing.`);
   }
 
-  const criteria = acceptedCriteria(
+  const accepted = acceptedCriteria(
     leadId,
     icp,
     readCriteria(leadId, parsed.criteria),
   );
-  const labels = qualificationLabelsForScore(parsed.score);
+  const weights = profileWeights(icp);
+  const excluded = accepted.find(
+    (criterion) => criterion.name === excludedIndustriesCheck,
+  );
+  const disqualified = excluded?.score === 0;
+
+  let score = parsed.score;
+  let judged: JudgedFeatureScore[] = [];
+
+  if (hasWeightedFeatures(weights)) {
+    judged = judgedFeatureScores(accepted, weights);
+    if (!disqualified && judged.length === 0) {
+      throw new Error(criteriaContributedMessage(leadId));
+    }
+
+    const weighted = weightedSuitabilityScore(judged);
+    score = disqualified ? 0 : (weighted ?? 0);
+  } else if (disqualified) {
+    score = 0;
+  }
+
+  const criteria = withShareAndWeight(accepted, judged);
+  const labels = qualificationLabelsForScore(score);
   return {
     leadId,
-    score: parsed.score,
+    score,
     priorityLabel: labels.priorityLabel,
     fitLabel: labels.fitLabel,
-    explanation: explanationWithCriteria(parsed.explanation.trim(), criteria),
+    explanation: explanationWithCriteria(
+      parsed.explanation.trim(),
+      criteria,
+      judged,
+      disqualified === true,
+    ),
     evidence: readEvidence(leadId, parsed.evidence),
     criteriaBreakdown: criteria,
     isUserOverride: false,

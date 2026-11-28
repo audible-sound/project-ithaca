@@ -6,9 +6,15 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { IdealCustomerProfile } from "@ithaca/shared";
-import { useEffect, useState, type ReactElement, type SubmitEvent } from "react";
+import { useEffect, useMemo, useState, type ReactElement, type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { useIcpStore, type IcpFormValues } from "../../stores/icpStore";
+import {
+  liveFormWeights,
+  useIcpStore,
+  weightFromProfile,
+  type IcpFormValues,
+} from "../../stores/icpStore";
+import { ContributionSlider, defaultContribution } from "./components/ContributionSlider";
 
 const emptyProfile: IcpFormValues = {
   name: "",
@@ -25,6 +31,11 @@ const emptyProfile: IcpFormValues = {
   budgetNotes: "",
   businessNeedKeywords: "",
   businessNeedDescription: "",
+  weightIndustry: defaultContribution(),
+  weightCompanySize: defaultContribution(),
+  weightLocation: defaultContribution(),
+  weightBudget: defaultContribution(),
+  weightBusinessNeeds: defaultContribution(),
   outreachTone: "",
   messageConstraints: "",
 };
@@ -49,9 +60,24 @@ function profileToFormValues(profile: IdealCustomerProfile): IcpFormValues {
     budgetNotes: profile.budgetNotes,
     businessNeedKeywords: profile.businessNeedKeywords.join(", "),
     businessNeedDescription: profile.businessNeedDescription,
+    weightIndustry: weightFromProfile(profile, "industry"),
+    weightCompanySize: weightFromProfile(profile, "companySize"),
+    weightLocation: weightFromProfile(profile, "location"),
+    weightBudget: weightFromProfile(profile, "budget"),
+    weightBusinessNeeds: weightFromProfile(profile, "businessNeeds"),
     outreachTone: profile.outreachTone ?? "",
     messageConstraints: profile.messageConstraints ?? "",
   };
+}
+
+function hasListText(value: string): boolean {
+  return value
+    .split(",")
+    .some((item) => item.trim().length > 0);
+}
+
+function hasTrimmed(value: string): boolean {
+  return value.trim().length > 0;
 }
 
 function editReturnTo(state: unknown, icpId: string): string {
@@ -115,6 +141,34 @@ export function IcpFormPage(): ReactElement {
   function setText(field: keyof IcpFormValues, value: string): void {
     setValues((current) => ({ ...current, [field]: value }));
   }
+
+  function setWeight(
+    field:
+      | "weightIndustry"
+      | "weightCompanySize"
+      | "weightLocation"
+      | "weightBudget"
+      | "weightBusinessNeeds",
+    value: number,
+  ): void {
+    setValues((current) => ({ ...current, [field]: value }));
+  }
+
+  const liveWeights = useMemo(() => liveFormWeights(values), [values]);
+  const showIndustryWeight = hasListText(values.industriesInclude);
+  const showLocationWeight =
+    hasTrimmed(values.country) ||
+    hasTrimmed(values.region) ||
+    hasTrimmed(values.city);
+  const showCompanySizeWeight =
+    hasTrimmed(values.companySizeMin) || hasTrimmed(values.companySizeMax);
+  const showBudgetWeight =
+    hasTrimmed(values.budgetMin) ||
+    hasTrimmed(values.budgetMax) ||
+    hasTrimmed(values.budgetNotes);
+  const showBusinessNeedsWeight =
+    hasListText(values.businessNeedKeywords) ||
+    hasTrimmed(values.businessNeedDescription);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -198,6 +252,16 @@ export function IcpFormPage(): ReactElement {
                 helperText="Industries to leave out, separated by commas. Example: Public sector."
                 fullWidth
               />
+              {showIndustryWeight ? (
+                <ContributionSlider
+                  feature="industry"
+                  value={values.weightIndustry}
+                  weights={liveWeights}
+                  onChange={(value) => {
+                    setWeight("weightIndustry", value);
+                  }}
+                />
+              ) : null}
             </Box>
           </Stack>
 
@@ -234,6 +298,16 @@ export function IcpFormPage(): ReactElement {
                 helperText="One city name. Example: Petaling Jaya."
                 fullWidth
               />
+              {showLocationWeight ? (
+                <ContributionSlider
+                  feature="location"
+                  value={values.weightLocation}
+                  weights={liveWeights}
+                  onChange={(value) => {
+                    setWeight("weightLocation", value);
+                  }}
+                />
+              ) : null}
             </Box>
           </Stack>
 
@@ -260,6 +334,16 @@ export function IcpFormPage(): ReactElement {
                 helperText="Employee count as a whole number. Leave blank for no maximum. Minimum cannot be greater than maximum. Example: 250."
                 fullWidth
               />
+              {showCompanySizeWeight ? (
+                <ContributionSlider
+                  feature="companySize"
+                  value={values.weightCompanySize}
+                  weights={liveWeights}
+                  onChange={(value) => {
+                    setWeight("weightCompanySize", value);
+                  }}
+                />
+              ) : null}
             </Box>
           </Stack>
 
@@ -307,6 +391,16 @@ export function IcpFormPage(): ReactElement {
                 sx={{ gridColumn: "1 / -1" }}
                 fullWidth
               />
+              {showBudgetWeight ? (
+                <ContributionSlider
+                  feature="budget"
+                  value={values.weightBudget}
+                  weights={liveWeights}
+                  onChange={(value) => {
+                    setWeight("weightBudget", value);
+                  }}
+                />
+              ) : null}
             </Box>
           </Stack>
 
@@ -337,6 +431,16 @@ export function IcpFormPage(): ReactElement {
                 minRows={2}
                 fullWidth
               />
+              {showBusinessNeedsWeight ? (
+                <ContributionSlider
+                  feature="businessNeeds"
+                  value={values.weightBusinessNeeds}
+                  weights={liveWeights}
+                  onChange={(value) => {
+                    setWeight("weightBusinessNeeds", value);
+                  }}
+                />
+              ) : null}
             </Box>
           </Stack>
 

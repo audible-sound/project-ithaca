@@ -269,6 +269,18 @@ function readNamedText(
  * Pulls the qualify checks, such as industry or company size, out of stored JSON.
  * Each check needs a name and a result. Items missing either one are skipped.
  */
+function readOptionalWholeNumber(
+  record: Record<string, unknown>,
+  key: string,
+): number | undefined {
+  const value = record[key];
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    return undefined;
+  }
+
+  return value;
+}
+
 function parseCriteria(value: unknown): LeadQualificationCriterion[] {
   if (!Array.isArray(value)) {
     return [];
@@ -279,9 +291,24 @@ function parseCriteria(value: unknown): LeadQualificationCriterion[] {
     const record = asRecord(item);
     const name = readNamedText(record, ["name", "criterion", "key"]);
     const result = readNamedText(record, ["result", "outcome", "status"]);
-    if (name !== null && result !== null) {
-      criteria.push({ name, result });
+    if (name === null || result === null) {
+      continue;
     }
+
+    const criterion: LeadQualificationCriterion = { name, result };
+    const score = readOptionalWholeNumber(record, "score");
+    if (score !== undefined) {
+      criterion.score = score;
+    }
+    const weight = readOptionalWholeNumber(record, "weight");
+    if (weight !== undefined) {
+      criterion.weight = weight;
+    }
+    const sharePercent = readOptionalWholeNumber(record, "sharePercent");
+    if (sharePercent !== undefined) {
+      criterion.sharePercent = sharePercent;
+    }
+    criteria.push(criterion);
   }
 
   return criteria;

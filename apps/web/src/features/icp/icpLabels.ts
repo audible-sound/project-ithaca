@@ -1,6 +1,37 @@
-import type { IdealCustomerProfile } from "@ithaca/shared";
+import {
+  qualificationWeightShares,
+  type IdealCustomerProfile,
+  type QualificationWeightFeature,
+} from "@ithaca/shared";
 
 const unrestricted = "Unrestricted";
+
+const featureLabels: Record<QualificationWeightFeature, string> = {
+  industry: "Industry",
+  companySize: "Company size",
+  location: "Location",
+  budget: "Budget",
+  businessNeeds: "Business needs",
+};
+
+export function contributionText(
+  profile: IdealCustomerProfile,
+  feature: QualificationWeightFeature,
+): string | null {
+  const weight = profile.qualificationWeights[feature];
+  if (weight === undefined) {
+    return null;
+  }
+
+  const share = qualificationWeightShares(profile.qualificationWeights)[feature];
+  const shareText =
+    share === undefined ? "" : ` · About ${share}% of the score`;
+  return `${weight}${shareText}`;
+}
+
+export function contributionLabel(feature: QualificationWeightFeature): string {
+  return `${featureLabels[feature]} contribution`;
+}
 
 export function industriesText(profile: IdealCustomerProfile): string {
   return profile.industries.length > 0

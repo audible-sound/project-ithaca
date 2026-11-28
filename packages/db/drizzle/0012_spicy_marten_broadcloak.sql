@@ -1,0 +1,1 @@
+ALTER TABLE "ideal_customer_profiles" ADD COLUMN "qualification_weights" jsonb DEFAULT '{}'::jsonb NOT NULL;

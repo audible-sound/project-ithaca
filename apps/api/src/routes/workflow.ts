@@ -212,6 +212,10 @@ function toWorkflowIcp(profile: IdealCustomerProfile): IdealCustomerProfileInput
     icp.businessNeedDescription = businessNeedDescription;
   }
 
+  if (Object.keys(profile.qualificationWeights).length > 0) {
+    icp.qualificationWeights = profile.qualificationWeights;
+  }
+
   return icp;
 }
 
