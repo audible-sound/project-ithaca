@@ -5,7 +5,7 @@ import type {
   WorkflowStepStatus,
   WorkflowStepType,
 } from "@ithaca/shared";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { requireDb } from "../client.js";
 import { companies, leads } from "../schema/leads.js";
 import type {
@@ -316,30 +316,44 @@ export type TokenUsageByRunRow = {
   estimatedCost: string;
 };
 
+export type TokenUsageByStepRow = {
+  workflowStepId: string;
+  estimatedCost: string;
+};
+
 /**
- * Returns the identification estimated cost for a workflow run, when recorded.
- * @param workflowRunId - The run that may have an identification usage row.
+ * Sums estimated cost per workflow step for one run.
+ * Rows without a workflow step id are left out.
+ * @param workflowRunId - The run whose step costs to sum.
  */
-export async function findIdentificationEstimatedCostByRunId(
+export async function listTokenUsageByWorkflowStepIds(
   workflowRunId: string,
-): Promise<string | null> {
+): Promise<TokenUsageByStepRow[]> {
   const rows = await requireDb()
-    .select({ estimatedCost: tokenUsages.estimatedCost })
+    .select({
+      workflowStepId: tokenUsages.workflowStepId,
+      estimatedCost: sql<string>`coalesce(sum(${tokenUsages.estimatedCost}), 0)::text`,
+    })
     .from(tokenUsages)
     .where(
       and(
         eq(tokenUsages.workflowRunId, workflowRunId),
-        eq(tokenUsages.agentType, "identification"),
+        isNotNull(tokenUsages.workflowStepId),
       ),
     )
-    .limit(1);
+    .groupBy(tokenUsages.workflowStepId);
 
-  const estimatedCost = rows[0]?.estimatedCost;
-  if (estimatedCost === undefined || estimatedCost === null) {
-    return null;
-  }
-
-  return estimatedCost;
+  return rows.flatMap((row) => {
+    if (row.workflowStepId === null) {
+      return [];
+    }
+    return [
+      {
+        workflowStepId: row.workflowStepId,
+        estimatedCost: row.estimatedCost,
+      },
+    ];
+  });
 }
 
 /**

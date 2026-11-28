@@ -2,13 +2,13 @@ import {
   claimFailedWorkflowRunLead,
   claimFailedWorkflowStep,
   findIdealCustomerProfileById,
-  findIdentificationEstimatedCostByRunId,
   findWorkflowRunById,
   findWorkflowStepByRunAndType,
   insertWorkflowRun,
   insertWorkflowRunLeads,
   insertWorkflowSteps,
   listLeadsByIdsForUser,
+  listTokenUsageByWorkflowStepIds,
   listWorkflowRunLeadsByRunId,
   listWorkflowRunsByUser,
   listWorkflowStepsByRunId,
@@ -122,8 +122,11 @@ function mapRunSummary(row: WorkflowRunRow): WorkflowRunSummary {
   };
 }
 
-function mapStep(row: WorkflowStepRow): WorkflowStep {
-  return {
+function mapStep(
+  row: WorkflowStepRow,
+  estimatedCostByStepId: Map<string, number>,
+): WorkflowStep {
+  const step: WorkflowStep = {
     workflowStepId: row.workflowStepId,
     stepType: workflowStepType(row.stepType),
     status: workflowStepStatus(row.status),
@@ -133,6 +136,11 @@ function mapStep(row: WorkflowStepRow): WorkflowStep {
     completedAt: toIso(row.completedAt),
     durationMs: row.durationMs,
   };
+  const estimatedCost = estimatedCostByStepId.get(row.workflowStepId);
+  if (estimatedCost !== undefined) {
+    step.estimatedCost = estimatedCost;
+  }
+  return step;
 }
 
 function leadSourceType(value: string): "manual" | "identified" {
@@ -445,19 +453,19 @@ workflowRouter.get("/runs/:workflowRunId", async (req, res) => {
 
     const steps = await listWorkflowStepsByRunId(workflowRunId);
     const leads = await listWorkflowRunLeadsByRunId(workflowRunId);
-    const identificationCost =
-      await findIdentificationEstimatedCostByRunId(workflowRunId);
-    const response: WorkflowRunDetail = {
-      ...mapRunSummary(row),
-      steps: steps.map(mapStep),
-      leads: leads.map(mapRunLead),
-    };
-    if (identificationCost !== null) {
-      const estimatedCost = Number(identificationCost);
+    const stepCosts = await listTokenUsageByWorkflowStepIds(workflowRunId);
+    const estimatedCostByStepId = new Map<string, number>();
+    for (const costRow of stepCosts) {
+      const estimatedCost = Number(costRow.estimatedCost);
       if (!Number.isNaN(estimatedCost)) {
-        response.identificationEstimatedCost = estimatedCost;
+        estimatedCostByStepId.set(costRow.workflowStepId, estimatedCost);
       }
     }
+    const response: WorkflowRunDetail = {
+      ...mapRunSummary(row),
+      steps: steps.map((step) => mapStep(step, estimatedCostByStepId)),
+      leads: leads.map(mapRunLead),
+    };
     res.status(200).json(response);
   } catch (err) {
     sendFailure(res, err);

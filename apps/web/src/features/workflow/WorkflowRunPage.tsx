@@ -72,6 +72,18 @@ export function WorkflowRunPage(): ReactElement {
 
   const retryDisabled = retryStatus === "loading";
 
+  const estimatedCostTotal = visibleRun
+    ? visibleRun.steps.reduce((sum, step) => {
+        if (step.estimatedCost === undefined) {
+          return sum;
+        }
+        return sum + step.estimatedCost;
+      }, 0)
+    : 0;
+  const hasEstimatedCost =
+    visibleRun !== null &&
+    visibleRun.steps.some((step) => step.estimatedCost !== undefined);
+
   return (
     <Stack spacing={3}>
       <Stack spacing={1}>
@@ -87,10 +99,9 @@ export function WorkflowRunPage(): ReactElement {
               ) : null}
               <WorkflowStatusText status={visibleRun.status} />
             </Stack>
-            {visibleRun.identificationEstimatedCost !== undefined ? (
+            {hasEstimatedCost ? (
               <Typography variant="body2" color="text.secondary">
-                Identification cost{" "}
-                {formatUsd(visibleRun.identificationEstimatedCost)}
+                Estimated cost {formatUsd(estimatedCostTotal)}
               </Typography>
             ) : null}
           </>

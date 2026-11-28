@@ -316,6 +316,8 @@ export interface WorkflowStep {
   startedAt: string | null;
   completedAt: string | null;
   durationMs: number | null;
+  /** Summed provider cost for this step, in dollars, when usage was recorded. */
+  estimatedCost?: number;
 }
 
 export interface WorkflowRunLead {
@@ -352,8 +354,6 @@ export interface WorkflowRunSummary {
 export interface WorkflowRunDetail extends WorkflowRunSummary {
   steps: WorkflowStep[];
   leads: WorkflowRunLead[];
-  /** Dollar cost recorded for identify, when Exa reported one. */
-  identificationEstimatedCost?: number;
 }
 
 export interface StartWorkflowRunRequest {

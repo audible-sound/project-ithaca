@@ -13,6 +13,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import type { ReactElement } from "react";
+import { formatUsd } from "../../../utils/money";
 import {
   formatStepLeadProgress,
   noLeadsReachedStepMessage,
@@ -92,6 +93,7 @@ export function WorkflowStepTable({
             <TableCell>Step</TableCell>
             <TableCell>Status</TableCell>
             <TableCell>Leads</TableCell>
+            <TableCell>Cost</TableCell>
             <TableCell>Attempts</TableCell>
             <TableCell>Error</TableCell>
             {showActions ? <TableCell>Actions</TableCell> : null}
@@ -122,6 +124,11 @@ export function WorkflowStepTable({
                   ) : (
                     ""
                   )}
+                </TableCell>
+                <TableCell>
+                  {step.estimatedCost !== undefined
+                    ? formatUsd(step.estimatedCost)
+                    : ""}
                 </TableCell>
                 <TableCell>{step.attemptCount}</TableCell>
                 <TableCell>{step.errorMessage ?? ""}</TableCell>
