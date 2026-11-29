@@ -16,12 +16,12 @@ import { useState, type ReactElement } from "react";
 import { useAuthStore } from "../../../stores/authStore";
 import { useLeadStore } from "../../../stores/leadStore";
 import { formatDate, formatDateTime } from "../../../utils/date";
-import { capitalize } from "../../../utils/string";
 import { leadStageLabel } from "../leadLabels";
 import { CloseLeadDialog } from "./CloseLeadDialog";
 import { LeadReport } from "./LeadReport";
 import { OutreachDraftDialog } from "./OutreachDraftDialog";
 import { QualificationOverrideDialog } from "./QualificationOverrideDialog";
+import { QualificationResult } from "./QualificationResult";
 import { SummaryEditDialog } from "./SummaryEditDialog";
 
 type LeadPipelineProps = {
@@ -119,7 +119,6 @@ export function LeadPipeline({ lead }: LeadPipelineProps): ReactElement {
     (a, b) => (order.get(a.stage) ?? 0) - (order.get(b.stage) ?? 0),
   );
   const firstSource = lead.sources[0] ?? null;
-  const overriddenAt = formatDateTime(lead.qualification?.overriddenAt ?? null);
   const approvedAt = formatDateTime(lead.outreach?.approvedAt ?? null);
   const rejectedAt = formatDateTime(lead.outreach?.rejectedAt ?? null);
   const doneAt = formatDateTime(lead.outreach?.updatedAt ?? null);
@@ -290,68 +289,10 @@ export function LeadPipeline({ lead }: LeadPipelineProps): ReactElement {
 
                 {entry.stage === "qualify" ? (
                   lead.qualification ? (
-                    <Stack spacing={0.5}>
-                      <Typography variant="body2" color="text.secondary">
-                        Score {lead.qualification.score ?? "—"} · Priority{" "}
-                        {lead.qualification.priority
-                          ? capitalize(lead.qualification.priority)
-                          : "—"}
-                        {lead.qualification.fitLabel
-                          ? ` · ${lead.qualification.fitLabel}`
-                          : ""}
-                      </Typography>
-                      {lead.qualification.isUserOverride ? (
-                        <>
-                          <Typography variant="body2" color="text.secondary">
-                            Overridden{overriddenAt ? ` ${overriddenAt}` : ""}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Agent score {lead.qualification.agentScore ?? "—"}
-                          </Typography>
-                          {lead.qualification.overrideReason ? (
-                            <Typography variant="body2" color="text.secondary">
-                              Your reason: {lead.qualification.overrideReason}
-                            </Typography>
-                          ) : null}
-                          {lead.qualification.explanation ? (
-                            <Typography variant="body2" color="text.secondary">
-                              Agent explanation:{" "}
-                              {lead.qualification.explanation}
-                            </Typography>
-                          ) : null}
-                        </>
-                      ) : lead.qualification.explanation ? (
-                        <Typography variant="body2" color="text.secondary">
-                          {lead.qualification.explanation}
-                        </Typography>
-                      ) : null}
-                      {lead.qualification.criteria.map((criterion) => {
-                        const parts = [
-                          criterion.name,
-                          capitalize(criterion.result),
-                        ];
-                        if (criterion.sharePercent !== undefined) {
-                          parts.push(`${criterion.sharePercent}%`);
-                        }
-                        return (
-                          <Typography
-                            key={criterion.name}
-                            variant="body2"
-                            color="text.secondary"
-                          >
-                            {parts.join(" · ")}
-                          </Typography>
-                        );
-                      })}
-                      {lead.qualification.evidence.map((item, evidenceIndex) => (
-                        <Typography
-                          key={`${item}-${evidenceIndex}`}
-                          variant="body2"
-                          color="text.secondary"
-                        >
-                          Evidence: {item}
-                        </Typography>
-                      ))}
+                    <Stack spacing={1}>
+                      <QualificationResult
+                        qualification={lead.qualification}
+                      />
                       <Box>
                         <Button
                           size="small"

@@ -51,7 +51,11 @@ function FactRow({ label, children, preserveLines = false }: FactRowProps): Reac
       <Typography
         variant="body2"
         component="div"
-        sx={{ flex: 1, whiteSpace: preserveLines ? "pre-line" : "normal" }}
+        sx={{
+          flex: 1,
+          whiteSpace: preserveLines ? "pre-line" : "normal",
+          lineHeight: preserveLines ? 1.6 : undefined,
+        }}
       >
         {children}
       </Typography>
